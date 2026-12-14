@@ -24,10 +24,60 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#0a0505;col
 
 #help{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:5;background:#1a0e0ecc;border:1px solid #5a3030;border-radius:8px;padding:8px 12px;font-size:11px;text-align:center;white-space:nowrap;color:#b09090}
 canvas{display:block}
-#mobileControls{position:fixed;inset:0;pointer-events:none;z-index:10}
-#stick{position:absolute;left:20px;bottom:28px;width:125px;height:125px;border-radius:50%;background:#ffffff12;border:2px solid #ffffff44;pointer-events:auto;touch-action:none}
-#knob{position:absolute;width:50px;height:50px;left:37px;top:37px;border-radius:50%;background:#c9a0a0aa;border:2px solid #fff}
-.mbtn{position:absolute;right:18px;width:64px;height:64px;border-radius:50%;background:#2a1515cc;color:#e8d0d0;border:2px solid #a06060;font-size:11px;font-weight:600;pointer-events:auto;touch-action:none;user-select:none}
+#mobileControls{
+  position:fixed;
+  inset:0;
+  pointer-events:none;
+  z-index:9999;
+  display:block;
+  padding:
+    env(safe-area-inset-top)
+    env(safe-area-inset-right)
+    env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+}
+
+#stick{
+  position:absolute;
+  left:20px;
+  bottom:28px;
+  width:125px;
+  height:125px;
+  border-radius:50%;
+  background:#ffffff22;
+  border:2px solid #ffffff66;
+  pointer-events:auto;
+  touch-action:none;
+}
+
+#knob{
+  position:absolute;
+  width:50px;
+  height:50px;
+  left:37px;
+  top:37px;
+  border-radius:50%;
+  background:#c9a0a0cc;
+  border:2px solid #fff;
+}
+
+.mbtn{
+  position:absolute;
+  right:18px;
+  width:64px;
+  height:64px;
+  border-radius:50%;
+  background:#2a1515ee;
+  color:#e8d0d0;
+  border:2px solid #a06060;
+  font-size:11px;
+  font-weight:600;
+  pointer-events:auto;
+  touch-action:none;
+  user-select:none;
+  -webkit-user-select:none;
+}
+
 #hit{bottom:38px}
 #magic{bottom:112px}
 #dodgeBtn{bottom:186px;border-color:#70a0c0;color:#c0d8e8}
@@ -2221,13 +2271,7 @@ renderer.domElement.addEventListener('pointermove',e=>{
 });
 
 // ─── МОБИЛЬНОЕ ───────────────────────────────────────────
-const mobile=document.createElement('div');
-mobile.id='mobileControls';
-mobile.innerHTML=`<div id="stick"><div id="knob"></div></div>
-<button class="mbtn" id="hit">МЕЧ</button>
-<button class="mbtn" id="magic">МОЛНИЯ</button>
-<button class="mbtn" id="dodgeBtn">УКЛОН</button>`;
-document.body.appendChild(mobile);
+
 
 const stick=document.getElementById('stick');
 const knob=document.getElementById('knob');
