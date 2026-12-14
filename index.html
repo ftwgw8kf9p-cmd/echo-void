@@ -1,0 +1,1510 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Эхо Пустоты — Dark Fantasy</title>
+<style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#0a0505;color:#e8e4d9;font-family:system-ui,Arial;touch-action:none}
+#hud{position:fixed;left:14px;top:12px;z-index:5;background:#1a0e0ecc;border:1px solid #5a3030;border-radius:10px;padding:11px 14px;max-width:300px;backdrop-filter:blur(6px)}
+#hud h1{font-size:17px;margin:0 0 4px;letter-spacing:1.5px;color:#d4a0a0}
+#hud p{font-size:11px;margin:3px 0;color:#a08080}
+#status{color:#c0b070;font-size:12px;margin-top:7px}
+#combat{color:#a0c0d0;font-size:12px;margin-top:4px}
+#enemyInfo{color:#e08080;font-size:12px;margin-top:4px}
+#bossBar{display:none;margin-top:8px}
+#bossBar .label{font-size:11px;color:#e8a0a0;margin-bottom:3px}
+#bossBar .track{height:10px;background:#2a1515;border:1px solid #6a3030;border-radius:4px;overflow:hidden}
+#bossBar .fill{height:100%;background:linear-gradient(90deg,#a02020,#e04040);width:100%;transition:width .15s}
+#help{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:5;background:#1a0e0ecc;border:1px solid #5a3030;border-radius:8px;padding:8px 12px;font-size:11px;text-align:center;white-space:nowrap;color:#b09090}
+canvas{display:block}
+#mobileControls{position:fixed;inset:0;pointer-events:none;z-index:10}
+#stick{position:absolute;left:20px;bottom:28px;width:125px;height:125px;border-radius:50%;background:#ffffff12;border:2px solid #ffffff44;pointer-events:auto;touch-action:none}
+#knob{position:absolute;width:50px;height:50px;left:37px;top:37px;border-radius:50%;background:#c9a0a0aa;border:2px solid #fff}
+.mbtn{position:absolute;right:18px;width:64px;height:64px;border-radius:50%;background:#2a1515cc;color:#e8d0d0;border:2px solid #a06060;font-size:11px;font-weight:600;pointer-events:auto;touch-action:none;user-select:none}
+#hit{bottom:38px}
+#magic{bottom:112px}
+#dodgeBtn{bottom:186px;border-color:#70a0c0;color:#c0d8e8}
+
+#deathScreen{position:fixed;inset:0;z-index:100;background:rgba(10,5,5,0.85);display:none;flex-direction:column;align-items:center;justify-content:center;pointer-events:auto}
+#deathScreen.show{display:flex}
+#deathScreen .sign{background:#1a0e0e;border:3px solid #8a3030;border-radius:12px;padding:28px 40px;text-align:center;box-shadow:0 0 40px #5a101080, inset 0 0 20px #2a080880;max-width:90vw}
+#deathScreen .sign h2{margin:0 0 8px;font-size:28px;color:#e8a0a0;letter-spacing:2px;text-transform:uppercase}
+#deathScreen .sign p{margin:0;font-size:18px;color:#c08080}
+#deathScreen .hint{margin-top:18px;font-size:13px;color:#806060}
+
+#lootLog{color:#b8d4a0;font-size:11px;margin-top:5px;max-height:48px;overflow:hidden}
+#invLine{color:#c0b090;font-size:11px;margin-top:4px}
+
+#charPanel{position:fixed;right:14px;top:12px;z-index:5;background:#1a0e0ecc;border:1px solid #5a3030;border-radius:10px;padding:12px 14px;width:210px;backdrop-filter:blur(6px);font-size:12px}
+#charPanel h2{margin:0 0 8px;font-size:14px;color:#d4a0a0;letter-spacing:1px}
+#charPanel .slot{display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid #3a2020;color:#c0b0a0}
+#charPanel .slot:last-child{border-bottom:none}
+#charPanel .slot b{color:#e8d0b0;font-weight:600}
+#charPanel .eq{color:#8ecf8e}
+#charPanel .empty{color:#706060;font-style:italic}
+#charPanel .inv{margin-top:8px;color:#a09080}
+#charPanel .inv-item{padding:3px 0;cursor:pointer;color:#c0b090}
+#charPanel .inv-item:hover{color:#ffe0a0}
+#charPanel .hint2{margin-top:6px;font-size:10px;color:#706050}
+
+
+@media(min-width:900px){#mobileControls{display:none}}
+</style>
+</head>
+<body>
+<div id="hud">
+  <h1>ЭХО ПУСТОТЫ</h1>
+  <p>Долина забытых королевств</p>
+  <p>Прототип · Рыцарь Пустоты</p>
+  <div id="status">Осколок Источника: не найден</div>
+  <div id="combat">Здоровье: 100 · Энергия: 100</div>
+  <div id="enemyInfo">Враги рядом: —</div>
+  <div id="invLine">Души: 0 · Фляга: 0 · Осколки: 0</div>
+  <div id="lootLog"></div>
+  <div id="bossBar">
+    <div class="label">Хранитель Руин</div>
+    <div class="track"><div class="fill" id="bossFill"></div></div>
+  </div>
+</div>
+
+
+<div id="charPanel">
+  <h2>Персонаж</h2>
+  <div class="slot">Оружие: <b id="eqWeapon" class="empty">Клинок рыцаря</b></div>
+  <div class="slot">Броня: <b id="eqArmor" class="empty">— нет —</b></div>
+  <div class="inv">Инвентарь:<div id="invList"></div></div>
+  <div class="hint2">Клик по предмету — надеть · E у сундука</div>
+</div>
+<div id="deathScreen">
+  <div class="sign">
+    <h2>Ну ты валенок</h2>
+    <p>Рыцарь Пустоты пал...</p>
+  </div>
+  <div class="hint">Возрождение у костра через мгновение</div>
+</div>
+<div id="help">WASD — ход · Мышь — камера · Shift — бег · Space/Ctrl — уклонение · E — подбор/костёр/колонна · Q — фляга · ЛКМ — меч · ПКМ — молния</div>
+
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+// ─── SCENE ───────────────────────────────────────────────
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x3a1210);
+scene.fog = new THREE.FogExp2(0x3a1210, 0.018);
+
+const camera = new THREE.PerspectiveCamera(65, innerWidth/innerHeight, 0.1, 400);
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.95;
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0x8a4038, 0x1a0a08, 1.4));
+const sun = new THREE.DirectionalLight(0xff6a40, 1.6);
+sun.position.set(-30, 50, 20);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.camera.near = 1; sun.shadow.camera.far = 120;
+sun.shadow.camera.left = sun.shadow.camera.bottom = -50;
+sun.shadow.camera.right = sun.shadow.camera.top = 50;
+scene.add(sun);
+
+// ─── GROUND ──────────────────────────────────────────────
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(300, 300),
+  new THREE.MeshStandardMaterial({color:0x2a3a22, roughness:1})
+);
+ground.rotation.x = -Math.PI/2; ground.receiveShadow = true; scene.add(ground);
+
+function makeRoad(x,z,w,l,rot=0){
+  const r = new THREE.Mesh(new THREE.PlaneGeometry(w,l), new THREE.MeshStandardMaterial({color:0x3a3228,roughness:1}));
+  r.rotation.x=-Math.PI/2; r.rotation.z=rot; r.position.set(x,0.02,z); r.receiveShadow=true; scene.add(r);
+}
+makeRoad(0,0,6,80); makeRoad(0,-20,50,5); makeRoad(18,10,5,40,0.4);
+
+for(let i=0;i<60;i++){
+  const g=new THREE.Mesh(new THREE.CircleGeometry(1.5+Math.random()*4,7),
+    new THREE.MeshStandardMaterial({color:[0x2f4228,0x354a2e,0x283820][i%3],roughness:1}));
+  g.rotation.x=-Math.PI/2; g.position.set((Math.random()-0.5)*220,0.03,(Math.random()-0.5)*220); scene.add(g);
+}
+
+// ─── РАЗВАЛИНЫ ───────────────────────────────────────────
+const stoneMat = new THREE.MeshStandardMaterial({color:0x5a5550,roughness:0.95,metalness:0.05});
+const darkStone = new THREE.MeshStandardMaterial({color:0x3a3530,roughness:1});
+
+function wall(x,z,w,h,d,ry=0){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),stoneMat);
+  m.position.set(x,h/2,z); m.rotation.y=ry; m.castShadow=true; m.receiveShadow=true; scene.add(m);
+}
+function pillar(x,z,h=5){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(1.4,h,1.4),darkStone);
+  m.position.set(x,h/2,z); m.castShadow=true; scene.add(m);
+}
+wall(0,-35,28,8,2.5); wall(-14,-28,2.5,9,16); wall(14,-28,2.5,9,16);
+wall(-8,-20,8,6,2); wall(9,-22,6,5,2.2);
+pillar(-13,-35,12); pillar(13,-35,11); pillar(-13,-20,8); pillar(13,-21,7);
+wall(0,-42,10,4,2); wall(-20,-15,3,7,3,0.3); wall(22,-18,4,6,2.5,-0.4);
+wall(-30,5,8,5,2,0.6); wall(28,8,7,6,2.2,-0.5); wall(-25,-40,5,8,2); wall(30,-30,6,7,2.5);
+
+for(let i=0;i<25;i++){
+  const s=0.6+Math.random()*1.8;
+  const b=new THREE.Mesh(new THREE.BoxGeometry(s,s*0.7,s*0.9), Math.random()>0.5?stoneMat:darkStone);
+  b.position.set((Math.random()-0.5)*90,s*0.35,(Math.random()-0.5)*80-10);
+  b.rotation.set(Math.random()*0.4,Math.random()*Math.PI,Math.random()*0.3); b.castShadow=true; scene.add(b);
+}
+
+// ─── ДЕРЕВЬЯ ─────────────────────────────────────────────
+function tree(x,z,s=1){
+  const trunk=new THREE.Mesh(new THREE.CylinderGeometry(0.2*s,0.35*s,3.5*s,6), new THREE.MeshStandardMaterial({color:0x3a2a20}));
+  trunk.position.set(x,1.75*s,z); trunk.castShadow=true; scene.add(trunk);
+  for(let j=0;j<3;j++){
+    const crown=new THREE.Mesh(new THREE.ConeGeometry((1.9-j*0.3)*s,2.8*s,6),
+      new THREE.MeshStandardMaterial({color:[0x1e2e1a,0x243522,0x2a3c28][j],roughness:1}));
+    crown.position.set(x,(3.5+j*1.1)*s,z); crown.castShadow=true; scene.add(crown);
+  }
+}
+for(let i=0;i<70;i++){
+  const x=(Math.random()-0.5)*200, z=(Math.random()-0.5)*180;
+  if(Math.hypot(x,z)>18 && Math.abs(z+30)>20) tree(x,z,0.7+Math.random()*0.9);
+}
+
+// ─── КОСТРЫ ──────────────────────────────────────────────
+const bonfires = [];
+function createBonfire(x,z){
+  const group=new THREE.Group();
+  for(let i=0;i<5;i++){
+    const log=new THREE.Mesh(new THREE.CylinderGeometry(0.12,0.15,1.4,5), new THREE.MeshStandardMaterial({color:0x3a2a18}));
+    log.rotation.z=Math.PI/2; log.rotation.y=(i/5)*Math.PI*2;
+    log.position.set(Math.cos(i*1.25)*0.35,0.15,Math.sin(i*1.25)*0.35); group.add(log);
+  }
+  const fire=new THREE.Mesh(new THREE.ConeGeometry(0.45,1.1,6), new THREE.MeshBasicMaterial({color:0xff6020,transparent:true,opacity:0.9}));
+  fire.position.y=0.9; group.add(fire);
+  const glow=new THREE.PointLight(0xff5020,2.5,12); glow.position.y=1.2; group.add(glow);
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(0.9,0.18,6,12), new THREE.MeshStandardMaterial({color:0x4a4540,roughness:1}));
+  ring.rotation.x=Math.PI/2; ring.position.y=0.05; group.add(ring);
+  group.position.set(x,0,z); scene.add(group);
+  bonfires.push({group,fire,glow,pos:new THREE.Vector3(x,0,z)});
+}
+createBonfire(0,8); createBonfire(-18,-12); createBonfire(22,-8); createBonfire(5,-28);
+
+// ─── КОЛОННА С РУНАМИ + ВИЗУАЛЬНЫЕ ЭФФЕКТЫ ───────────────
+const runeColumn = new THREE.Group();
+const colMat = new THREE.MeshStandardMaterial({color:0x4a4540, roughness:0.85, metalness:0.1});
+const runeMat = new THREE.MeshStandardMaterial({color:0x6be3e0, emissive:0x1a8a9a, emissiveIntensity:1.4, roughness:0.3});
+
+// основание
+const base = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 2.1, 0.6, 8), colMat);
+base.position.y = 0.3; runeColumn.add(base);
+// ствол
+const shaft = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.3, 7, 8), colMat);
+shaft.position.y = 4; runeColumn.add(shaft);
+// капитель
+const capital = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.1, 0.8, 8), colMat);
+capital.position.y = 7.8; runeColumn.add(capital);
+const topDisk = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 0.25, 8), colMat);
+topDisk.position.y = 8.3; runeColumn.add(topDisk);
+
+// руны на стволе
+const runeMeshes = [];
+for(let i=0; i<10; i++){
+  const ang = (i/10)*Math.PI*2;
+  const y = 1.8 + (i%5)*1.15;
+  const rune = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.5, 0.07), runeMat.clone());
+  rune.position.set(Math.sin(ang)*1.22, y, Math.cos(ang)*1.22);
+  rune.lookAt(0, y, 0);
+  runeColumn.add(rune);
+  runeMeshes.push(rune);
+  const cross = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.07, 0.05), runeMat.clone());
+  cross.position.set(Math.sin(ang)*1.25, y+0.12, Math.cos(ang)*1.25);
+  cross.lookAt(0, y+0.12, 0);
+  runeColumn.add(cross);
+  runeMeshes.push(cross);
+}
+
+// основной свет
+const colGlow = new THREE.PointLight(0x4de5e0, 2.8, 16);
+colGlow.position.y = 5; runeColumn.add(colGlow);
+const colGlow2 = new THREE.PointLight(0x3ac0d0, 1.5, 12);
+colGlow2.position.y = 8.2; runeColumn.add(colGlow2);
+
+// кольца энергии
+const runeRing = new THREE.Mesh(
+  new THREE.TorusGeometry(2.3, 0.07, 6, 32),
+  new THREE.MeshBasicMaterial({color:0x4de5e0, transparent:true, opacity:0.75})
+);
+runeRing.rotation.x = Math.PI/2; runeRing.position.y = 0.7; runeColumn.add(runeRing);
+
+const runeRing2 = new THREE.Mesh(
+  new THREE.TorusGeometry(1.9, 0.05, 6, 28),
+  new THREE.MeshBasicMaterial({color:0x7af0f0, transparent:true, opacity:0.55})
+);
+runeRing2.rotation.x = Math.PI/2; runeRing2.position.y = 0.95; runeColumn.add(runeRing2);
+
+const runeRing3 = new THREE.Mesh(
+  new THREE.TorusGeometry(2.6, 0.04, 6, 36),
+  new THREE.MeshBasicMaterial({color:0x3ac8d8, transparent:true, opacity:0.4})
+);
+runeRing3.rotation.x = Math.PI/2; runeRing3.position.y = 0.45; runeColumn.add(runeRing3);
+
+// вертикальные энергетические лучи (снизу вверх)
+const beamMat = new THREE.MeshBasicMaterial({color:0x5ce8e8, transparent:true, opacity:0.22, side:THREE.DoubleSide});
+const beams = [];
+for(let i=0; i<6; i++){
+  const ang = (i/6)*Math.PI*2;
+  const beam = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.18, 8.5),
+    beamMat.clone()
+  );
+  beam.position.set(Math.sin(ang)*1.35, 4.3, Math.cos(ang)*1.35);
+  beam.lookAt(0, 4.3, 0);
+  beam.rotation.z = 0;
+  runeColumn.add(beam);
+  beams.push(beam);
+}
+
+// парящие частицы вокруг колонны
+const particles = [];
+const particleGeo = new THREE.SphereGeometry(0.06, 5, 4);
+const particleMat = new THREE.MeshBasicMaterial({color:0x7af8f8, transparent:true, opacity:0.85});
+for(let i=0; i<28; i++){
+  const p = new THREE.Mesh(particleGeo, particleMat.clone());
+  const ang = Math.random()*Math.PI*2;
+  const rad = 1.6 + Math.random()*1.8;
+  const y = 0.5 + Math.random()*8;
+  p.position.set(Math.sin(ang)*rad, y, Math.cos(ang)*rad);
+  p.userData = {
+    ang, rad, y, speed: 0.4 + Math.random()*0.8,
+    bobSpeed: 1.5 + Math.random()*2, bobAmp: 0.15 + Math.random()*0.25,
+    phase: Math.random()*Math.PI*2
+  };
+  runeColumn.add(p);
+  particles.push(p);
+}
+
+// большой ореол / аура
+const aura = new THREE.Mesh(
+  new THREE.SphereGeometry(3.2, 16, 12),
+  new THREE.MeshBasicMaterial({color:0x2ab0c0, transparent:true, opacity:0.07, side:THREE.BackSide})
+);
+aura.position.y = 4; runeColumn.add(aura);
+
+// верхний вихрь энергии
+const topSwirl = new THREE.Mesh(
+  new THREE.TorusGeometry(0.9, 0.06, 6, 20),
+  new THREE.MeshBasicMaterial({color:0x8af8f8, transparent:true, opacity:0.6})
+);
+topSwirl.position.y = 8.6; runeColumn.add(topSwirl);
+
+const topSwirl2 = new THREE.Mesh(
+  new THREE.TorusGeometry(0.6, 0.04, 6, 16),
+  new THREE.MeshBasicMaterial({color:0x5ce0e8, transparent:true, opacity:0.5})
+);
+topSwirl2.position.y = 8.9; topSwirl2.rotation.x = 0.4; runeColumn.add(topSwirl2);
+
+// вспышка при сохранении
+let saveFlash = 0;
+const saveBurst = new THREE.PointLight(0xa0ffff, 0, 20);
+saveBurst.position.y = 4; runeColumn.add(saveBurst);
+
+runeColumn.position.set(0, 0, -48);
+runeColumn.traverse(o=>{if(o.isMesh)o.castShadow=true;});
+scene.add(runeColumn);
+
+const runeSavePos = new THREE.Vector3(0, 0, -48);
+
+// ─── ГЕРОЙ-РЫЦАРЬ ────────────────────────────────────────
+const hero = new THREE.Group();
+const armorMat = new THREE.MeshStandardMaterial({color:0x4a5058, metalness:0.55, roughness:0.35});
+const darkArmor = new THREE.MeshStandardMaterial({color:0x2a3038, metalness:0.4, roughness:0.45});
+const leather = new THREE.MeshStandardMaterial({color:0x3a2a20, roughness:0.8});
+const steel = new THREE.MeshStandardMaterial({color:0x8a9098, metalness:0.7, roughness:0.25});
+
+const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.48,0.85,4,8), armorMat);
+body.position.y=1.45; body.castShadow=true; hero.add(body);
+const chest = new THREE.Mesh(new THREE.BoxGeometry(0.95,0.7,0.55), darkArmor);
+chest.position.set(0,1.55,0.05); hero.add(chest);
+for(const side of [-1,1]){
+  const pad=new THREE.Mesh(new THREE.SphereGeometry(0.28,6,5),armorMat);
+  pad.scale.set(1.1,0.7,1); pad.position.set(side*0.55,1.85,0); hero.add(pad);
+}
+const helm=new THREE.Mesh(new THREE.SphereGeometry(0.36,8,6),armorMat);
+helm.scale.set(1,1.15,1.05); helm.position.y=2.35; hero.add(helm);
+const visor=new THREE.Mesh(new THREE.BoxGeometry(0.55,0.18,0.35),darkArmor);
+visor.position.set(0,2.32,-0.22); hero.add(visor);
+const crest=new THREE.Mesh(new THREE.BoxGeometry(0.08,0.35,0.5),leather);
+crest.position.set(0,2.65,0); hero.add(crest);
+// руки как отдельные группы для анимации
+const rightArm = new THREE.Group();
+const rightUpper = new THREE.Mesh(new THREE.CapsuleGeometry(0.13,0.42,3,5), armorMat);
+rightUpper.position.set(0, -0.25, 0);
+rightArm.add(rightUpper);
+const rightGaunt = new THREE.Mesh(new THREE.SphereGeometry(0.15,5,4), steel);
+rightGaunt.position.set(0, -0.55, 0);
+rightArm.add(rightGaunt);
+rightArm.position.set(0.58, 1.75, 0.05);
+rightArm.rotation.z = -0.25;
+rightArm.rotation.x = -0.15;
+hero.add(rightArm);
+
+const leftArm = new THREE.Group();
+const leftUpper = new THREE.Mesh(new THREE.CapsuleGeometry(0.13,0.42,3,5), armorMat);
+leftUpper.position.set(0, -0.25, 0);
+leftArm.add(leftUpper);
+const leftGaunt = new THREE.Mesh(new THREE.SphereGeometry(0.15,5,4), steel);
+leftGaunt.position.set(0, -0.55, 0);
+leftArm.add(leftGaunt);
+leftArm.position.set(-0.58, 1.75, 0.05);
+leftArm.rotation.z = 0.25;
+leftArm.rotation.x = -0.1;
+hero.add(leftArm);
+
+for(const side of [-1,1]){
+  const leg=new THREE.Mesh(new THREE.CapsuleGeometry(0.16,0.6,3,5),armorMat);
+  leg.position.set(side*0.22,0.55,0); hero.add(leg);
+  const boot=new THREE.Mesh(new THREE.BoxGeometry(0.28,0.22,0.4),darkArmor);
+  boot.position.set(side*0.22,0.12,0.05); hero.add(boot);
+}
+const cape=new THREE.Mesh(new THREE.ConeGeometry(0.7,1.6,6,1,true),
+  new THREE.MeshStandardMaterial({color:0x1a1018,side:THREE.DoubleSide,roughness:1}));
+cape.position.set(0,1.3,0.4); cape.rotation.x=-0.15; hero.add(cape);
+hero.position.set(0,0,5); scene.add(hero);
+
+const sword=new THREE.Group();
+const hilt=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.08,0.4,6),
+  new THREE.MeshStandardMaterial({color:0x5a4030,metalness:0.3,roughness:0.5}));
+hilt.rotation.z=Math.PI/2; sword.add(hilt);
+const blade=new THREE.Mesh(new THREE.BoxGeometry(0.1,1.5,0.04),
+  new THREE.MeshStandardMaterial({color:0xb0b8c0,metalness:0.85,roughness:0.15}));
+blade.position.y=0.95; sword.add(blade);
+const guard=new THREE.Mesh(new THREE.BoxGeometry(0.5,0.1,0.12),steel); sword.add(guard);
+const pommel=new THREE.Mesh(new THREE.SphereGeometry(0.09,5,4),steel); pommel.position.y=-0.22; sword.add(pommel);
+// меч в правой руке
+sword.position.set(0.05, -0.55, 0.15);
+sword.rotation.set(1.15, 0, -0.55);
+rightArm.add(sword);
+
+
+// ─── СКЕЛЕТЫ ─────────────────────────────────────────────
+const enemies=[];
+const boneMat=new THREE.MeshStandardMaterial({color:0xc8c0a8,roughness:0.85});
+const ragMat=new THREE.MeshStandardMaterial({color:0x2a2028,roughness:0.95});
+const eyeMat=new THREE.MeshStandardMaterial({color:0xff2030,emissive:0xaa1020,emissiveIntensity:1.8});
+
+function createSkeleton(x,z){
+  const g=new THREE.Group();
+  const skull=new THREE.Mesh(new THREE.SphereGeometry(0.32,8,6),boneMat);
+  skull.scale.set(0.95,1.1,0.9); skull.position.y=2.15; g.add(skull);
+  for(const sx of [-0.12,0.12]){
+    const e=new THREE.Mesh(new THREE.SphereGeometry(0.06,5,4),eyeMat);
+    e.position.set(sx,2.18,-0.26); g.add(e);
+  }
+  const torso=new THREE.Mesh(new THREE.CapsuleGeometry(0.32,0.7,3,6),ragMat); torso.position.y=1.35; g.add(torso);
+  for(let i=0;i<3;i++){
+    const rib=new THREE.Mesh(new THREE.TorusGeometry(0.28-i*0.03,0.04,4,8,Math.PI),boneMat);
+    rib.rotation.x=Math.PI/2; rib.position.set(0,1.5-i*0.18,0.02); g.add(rib);
+  }
+  for(const side of [-1,1]){
+    const arm=new THREE.Mesh(new THREE.CapsuleGeometry(0.08,0.5,2,4),boneMat);
+    arm.position.set(side*0.42,1.35,0); arm.rotation.z=side*0.25; g.add(arm);
+    const hand=new THREE.Mesh(new THREE.SphereGeometry(0.1,4,3),boneMat); hand.position.set(side*0.5,0.95,0); g.add(hand);
+  }
+  for(const side of [-1,1]){
+    const leg=new THREE.Mesh(new THREE.CapsuleGeometry(0.1,0.55,2,4),boneMat); leg.position.set(side*0.16,0.5,0); g.add(leg);
+  }
+  const scape=new THREE.Mesh(new THREE.ConeGeometry(0.5,1.3,5,1,true),
+    new THREE.MeshStandardMaterial({color:0x1a1218,side:THREE.DoubleSide,roughness:1}));
+  scape.position.set(0,1.15,0.3); scape.rotation.x=-0.1; g.add(scape);
+  g.position.set(x,0,z); g.traverse(o=>{if(o.isMesh)o.castShadow=true;}); scene.add(g);
+  enemies.push({mesh:g,hp:60,maxHp:60,alive:true,attackTimer:0,flash:0,speed:1.4+Math.random()*0.4,isBoss:false});
+}
+createSkeleton(-8,-15); createSkeleton(10,-18); createSkeleton(-15,-5);
+createSkeleton(16,-25); createSkeleton(3,-32); createSkeleton(-22,-22); createSkeleton(25,2);
+
+// ─── БОСС ────────────────────────────────────────────────
+const bossBone=new THREE.MeshStandardMaterial({color:0xb8b090,roughness:0.8});
+const bossRag=new THREE.MeshStandardMaterial({color:0x1a1218,roughness:0.95});
+const bossEye=new THREE.MeshStandardMaterial({color:0xff1020,emissive:0xcc0010,emissiveIntensity:2.5});
+const axeMat=new THREE.MeshStandardMaterial({color:0x6a7078,metalness:0.6,roughness:0.3});
+const axeWood=new THREE.MeshStandardMaterial({color:0x3a2a18,roughness:0.7});
+
+const boss=new THREE.Group();
+const bSkull=new THREE.Mesh(new THREE.SphereGeometry(0.55,10,8),bossBone);
+bSkull.scale.set(1,1.15,0.95); bSkull.position.y=3.6; boss.add(bSkull);
+for(const sx of [-0.2,0.2]){
+  const e=new THREE.Mesh(new THREE.SphereGeometry(0.1,6,5),bossEye); e.position.set(sx,3.65,-0.42); boss.add(e);
+}
+const jaw=new THREE.Mesh(new THREE.BoxGeometry(0.6,0.22,0.45),bossBone); jaw.position.set(0,3.25,-0.05); boss.add(jaw);
+const bTorso=new THREE.Mesh(new THREE.CapsuleGeometry(0.55,1.1,4,8),bossRag); bTorso.position.y=2.3; boss.add(bTorso);
+for(let i=0;i<4;i++){
+  const rib=new THREE.Mesh(new THREE.TorusGeometry(0.48-i*0.04,0.06,5,10,Math.PI),bossBone);
+  rib.rotation.x=Math.PI/2; rib.position.set(0,2.55-i*0.22,0.03); boss.add(rib);
+}
+for(const side of [-1,1]){
+  const pad=new THREE.Mesh(new THREE.SphereGeometry(0.35,6,5),bossBone); pad.position.set(side*0.7,2.9,0); boss.add(pad);
+  const arm=new THREE.Mesh(new THREE.CapsuleGeometry(0.14,0.85,3,5),bossBone);
+  arm.position.set(side*0.75,2.1,0); arm.rotation.z=side*0.2; boss.add(arm);
+  const hand=new THREE.Mesh(new THREE.SphereGeometry(0.16,5,4),bossBone); hand.position.set(side*0.85,1.45,0); boss.add(hand);
+}
+for(const side of [-1,1]){
+  const leg=new THREE.Mesh(new THREE.CapsuleGeometry(0.16,0.9,3,5),bossBone); leg.position.set(side*0.28,0.85,0); boss.add(leg);
+  const foot=new THREE.Mesh(new THREE.BoxGeometry(0.28,0.18,0.45),bossBone); foot.position.set(side*0.28,0.15,0.08); boss.add(foot);
+}
+const bCape=new THREE.Mesh(new THREE.ConeGeometry(0.9,2.2,6,1,true),
+  new THREE.MeshStandardMaterial({color:0x120c10,side:THREE.DoubleSide,roughness:1}));
+bCape.position.set(0,1.9,0.45); bCape.rotation.x=-0.12; boss.add(bCape);
+
+const axe=new THREE.Group();
+const handle=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.09,2.4,6),axeWood); handle.position.y=0.3; axe.add(handle);
+const axeHead=new THREE.Mesh(new THREE.BoxGeometry(0.15,0.9,0.7),axeMat); axeHead.position.set(0,1.5,0.15); axe.add(axeHead);
+const axeBlade=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.55,0.8,5,1,false,0,Math.PI),axeMat);
+axeBlade.rotation.z=Math.PI/2; axeBlade.rotation.y=Math.PI/2; axeBlade.position.set(0.05,1.5,0.45); axe.add(axeBlade);
+const spike=new THREE.Mesh(new THREE.ConeGeometry(0.08,0.4,5),axeMat); spike.position.set(0,1.95,0); axe.add(spike);
+axe.position.set(0.95,1.5,0.1); axe.rotation.z=-0.3; axe.rotation.x=0.15; boss.add(axe);
+
+boss.position.set(0,0,-38); boss.scale.set(1.15,1.15,1.15);
+boss.traverse(o=>{if(o.isMesh)o.castShadow=true;}); scene.add(boss);
+
+const bossData={mesh:boss,axe:axe,hp:240,maxHp:240,alive:true,attackTimer:0,flash:0,speed:1.15,isBoss:true,swing:0};
+enemies.push(bossData);
+
+// ─── ОСКОЛОК ─────────────────────────────────────────────
+const shardGroup=new THREE.Group();
+const crystal=new THREE.Mesh(new THREE.OctahedronGeometry(1.0,0),
+  new THREE.MeshStandardMaterial({color:0x6be3e0,emissive:0x1b9eaa,emissiveIntensity:1.5,metalness:0.2,roughness:0.2}));
+crystal.position.y=1.5; shardGroup.add(crystal);
+const sGlow=new THREE.PointLight(0x4de5e0,4,12); sGlow.position.y=1.8; shardGroup.add(sGlow);
+shardGroup.position.set(8,0,-52); scene.add(shardGroup);
+
+// ─── STATE ───────────────────────────────────────────────
+let playerHP=100, energy=100;
+let killCount=0; // убитые обычные скелеты
+const TOTAL_SKELETONS=7;
+
+function getSwordDamage(isBoss){
+  // скелет — с одного удара; босс — с прогрессией; оружие даёт множитель
+  if(!isBoss) return 999;
+  return Math.round((28 + killCount * 32 + shards * 8 + relicAtk) * weaponMult);
+}
+function getLightningDamage(isBoss){
+  if(!isBoss) return 999;
+  return 38 + killCount * 30 + shards * 6 + Math.floor(relicAtk*0.8);
+}
+
+
+// ─── ЛУТ + РЕДКОСТЬ ──────────────────────────────────────
+let souls = 0;
+let flasks = 1;
+let shards = 0;
+let relicAtk = 0;
+const groundLoot = [];
+const lootLogEl = document.getElementById('lootLog');
+const invLineEl = document.getElementById('invLine');
+
+// Редкости
+const RARITY = {
+  common:    {name:'Обычный',     color:0xb0b0b0, emissive:0x606060, mult:1,   weight:60},
+  uncommon:  {name:'Необычный',   color:0x4caf50, emissive:0x2e7d32, mult:1.4, weight:25},
+  rare:      {name:'Редкий',      color:0x2196f3, emissive:0x1565c0, mult:1.9, weight:10},
+  epic:      {name:'Эпический',   color:0x9c27b0, emissive:0x6a1b9a, mult:2.6, weight:4},
+  legendary: {name:'Легендарный', color:0xff9800, emissive:0xe65100, mult:3.5, weight:1}
+};
+const RARITY_ORDER = ['common','uncommon','rare','epic','legendary'];
+
+function rollRarity(boost=0){
+  // boost: 0 обычный враг, 1 босс (сдвиг в сторону редкого)
+  const weights = RARITY_ORDER.map(k => {
+    let w = RARITY[k].weight;
+    if(boost>0){
+      if(k==='common') w *= 0.3;
+      if(k==='uncommon') w *= 0.8;
+      if(k==='rare') w *= 2.2;
+      if(k==='epic') w *= 3.5;
+      if(k==='legendary') w *= 5;
+    }
+    return w;
+  });
+  const total = weights.reduce((a,b)=>a+b,0);
+  let r = Math.random()*total;
+  for(let i=0;i<RARITY_ORDER.length;i++){
+    r -= weights[i];
+    if(r<=0) return RARITY_ORDER[i];
+  }
+  return 'common';
+}
+
+const LOOT_TABLE = {
+  skeleton: [
+    {type:'souls',  min:8,  max:18, chance:1.00},
+    {type:'flask',  min:1,  max:1,  chance:0.20},
+    {type:'shard',  min:1,  max:1,  chance:0.12},
+  ],
+  boss: [
+    {type:'souls',  min:80, max:130, chance:1.00},
+    {type:'flask',  min:2,  max:3,  chance:1.00},
+    {type:'shard',  min:2,  max:4,  chance:1.00},
+    {type:'relic',  min:1,  max:1,  chance:1.00},
+  ]
+};
+
+function logLoot(msg, rarityKey){
+  if(!lootLogEl) return;
+  const line = document.createElement('div');
+  const col = rarityKey ? '#'+RARITY[rarityKey].color.toString(16).padStart(6,'0') : '#b8d4a0';
+  line.style.color = col;
+  line.textContent = msg;
+  lootLogEl.prepend(line);
+  while(lootLogEl.children.length > 4) lootLogEl.lastChild.remove();
+}
+
+function updateInvUI(){
+  if(invLineEl) invLineEl.textContent =
+    `Души: ${souls} · Фляга: ${flasks} · Осколки: ${shards}` +
+    (relicAtk ? ` · Реликвия +${relicAtk}` : '');
+}
+
+function spawnLootDrop(pos, type, amount, rarityKey){
+  const rar = RARITY[rarityKey] || RARITY.common;
+  const g = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({
+    color: rar.color,
+    emissive: rar.emissive,
+    emissiveIntensity: rarityKey==='legendary' ? 1.6 : rarityKey==='epic' ? 1.3 : 0.9,
+    metalness: 0.35,
+    roughness: 0.35
+  });
+  let mesh;
+  if(type==='souls') mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.28,0), mat);
+  else if(type==='flask') mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.12,0.15,0.45,6), mat);
+  else if(type==='shard') mesh = new THREE.Mesh(new THREE.TetrahedronGeometry(0.32), mat);
+  else mesh = new THREE.Mesh(new THREE.DodecahedronGeometry(0.32), mat);
+  mesh.position.y = 0.55;
+  g.add(mesh);
+
+  // кольцо редкости
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(0.45, 0.035, 6, 20),
+    new THREE.MeshBasicMaterial({color: rar.color, transparent:true, opacity:0.75})
+  );
+  ring.rotation.x = Math.PI/2;
+  ring.position.y = 0.15;
+  g.add(ring);
+
+  const light = new THREE.PointLight(rar.color, rarityKey==='legendary'?2.2:1.3, 5);
+  light.position.y = 0.65;
+  g.add(light);
+
+  // легендарный / эпический — дополнительная аура
+  if(rarityKey==='epic' || rarityKey==='legendary'){
+    const aura = new THREE.Mesh(
+      new THREE.SphereGeometry(0.7, 10, 8),
+      new THREE.MeshBasicMaterial({color: rar.color, transparent:true, opacity:0.12, side:THREE.BackSide})
+    );
+    aura.position.y = 0.55;
+    g.add(aura);
+  }
+
+  g.position.copy(pos);
+  g.position.y = 0;
+  g.position.x += (Math.random()-0.5)*1.4;
+  g.position.z += (Math.random()-0.5)*1.4;
+  scene.add(g);
+  groundLoot.push({
+    mesh:g, type, amount, rarity:rarityKey,
+    light, ring, bob: Math.random()*Math.PI*2
+  });
+}
+
+function rollLoot(tableKey, origin){
+  const table = LOOT_TABLE[tableKey];
+  if(!table) return;
+  const boost = tableKey==='boss' ? 1 : 0;
+  for(const entry of table){
+    if(Math.random() > entry.chance) continue;
+    let amount = entry.min + Math.floor(Math.random()*(entry.max-entry.min+1));
+    const rarityKey = (entry.type==='relic') ? 'legendary' : rollRarity(boost);
+    // редкость увеличивает количество душ/осколков
+    if(entry.type==='souls' || entry.type==='shard'){
+      amount = Math.max(1, Math.round(amount * RARITY[rarityKey].mult));
+    }
+    if(entry.type==='flask' && (rarityKey==='epic'||rarityKey==='legendary')){
+      amount += 1;
+    }
+    spawnLootDrop(origin.clone(), entry.type, amount, rarityKey);
+  }
+}
+
+function pickupLoot(item){
+  const rar = RARITY[item.rarity] || RARITY.common;
+  const tag = `[${rar.name}]`;
+  if(item.type==='souls'){
+    souls += item.amount;
+    logLoot(`${tag} +${item.amount} душ`, item.rarity);
+  } else if(item.type==='flask'){
+    flasks += item.amount;
+    logLoot(`${tag} +${item.amount} фляга`, item.rarity);
+  } else if(item.type==='shard'){
+    shards += item.amount;
+    logLoot(`${tag} +${item.amount} осколок силы`, item.rarity);
+  } else if(item.type==='relic'){
+    const bonus = 40 + (item.rarity==='legendary'?20:0);
+    relicAtk += bonus;
+    logLoot(`${tag} Реликвия Хранителя! +${bonus} к урону`, item.rarity);
+  }
+  scene.remove(item.mesh);
+  updateInvUI();
+}
+
+function tryPickupNearby(){
+  const reach = 2.6;
+  for(let i=groundLoot.length-1;i>=0;i--){
+    const it = groundLoot[i];
+    if(hero.position.distanceTo(it.mesh.position) < reach){
+      pickupLoot(it);
+      groundLoot.splice(i,1);
+    }
+  }
+}
+
+
+// ─── ЭКИПИРОВКА И СУНДУКИ ────────────────────────────────
+let weaponMult = 1.0;          // множитель урона оружия
+let armorCharges = 0;          // заряды брони (поглощают удары)
+let equippedWeapon = 'Клинок рыцаря';
+let equippedArmor = null;
+const inventory = []; // {id, name, type:'weapon'|'armor', ...}
+
+function refreshCharPanel(){
+  const w = document.getElementById('eqWeapon');
+  const a = document.getElementById('eqArmor');
+  const list = document.getElementById('invList');
+  if(w){
+    w.textContent = equippedWeapon + (weaponMult>1 ? ` (×${weaponMult})` : '');
+    w.className = weaponMult>1 ? 'eq' : 'empty';
+  }
+  if(a){
+    if(equippedArmor){
+      a.textContent = `${equippedArmor} [${armorCharges}]`;
+      a.className = armorCharges>0 ? 'eq' : 'empty';
+    } else {
+      a.textContent = '— нет —';
+      a.className = 'empty';
+    }
+  }
+  if(list){
+    list.innerHTML = '';
+    if(inventory.length===0){
+      list.innerHTML = '<div class="empty">пусто</div>';
+    } else {
+      inventory.forEach((it, idx)=>{
+        const div = document.createElement('div');
+        div.className = 'inv-item';
+        div.textContent = '• ' + it.name;
+        div.onclick = ()=>equipItem(idx);
+        list.appendChild(div);
+      });
+    }
+  }
+}
+
+function equipItem(idx){
+  const it = inventory[idx];
+  if(!it) return;
+  if(it.type==='weapon'){
+    equippedWeapon = it.name;
+    weaponMult = it.mult || 1;
+    statusEl.textContent = `Надето: ${it.name} (урон ×${weaponMult})`;
+  } else if(it.type==='armor'){
+    equippedArmor = it.name;
+    armorCharges = it.charges || 2;
+    statusEl.textContent = `Надето: ${it.name} (поглощает ${armorCharges} удара)`;
+  }
+  inventory.splice(idx,1);
+  refreshCharPanel();
+}
+
+function addToInventory(item){
+  inventory.push(item);
+  logLoot && logLoot('В инвентарь: ' + item.name, item.rarity||'rare');
+  statusEl.textContent = 'Получено: ' + item.name + ' (откройте панель справа)';
+  refreshCharPanel();
+}
+
+// сундуки
+const chests = [];
+function createChest(x, z, lootType){
+  const g = new THREE.Group();
+  const wood = new THREE.MeshStandardMaterial({color:0x5a3a20, roughness:0.85});
+  const metal = new THREE.MeshStandardMaterial({color:0x8a7840, metalness:0.6, roughness:0.4});
+  const base = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.7, 0.8), wood);
+  base.position.y = 0.35; base.castShadow = true; g.add(base);
+  const lid = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.18, 0.85), wood);
+  lid.position.set(0, 0.78, -0.15); lid.castShadow = true; g.add(lid);
+  const lock = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.15, 0.1), metal);
+  lock.position.set(0, 0.55, 0.42); g.add(lock);
+  const glow = new THREE.PointLight(0xffc040, 0.8, 5);
+  glow.position.y = 0.9; g.add(glow);
+  g.position.set(x, 0, z);
+  scene.add(g);
+  chests.push({mesh:g, lid, glow, pos:new THREE.Vector3(x,0,z), opened:false, lootType});
+}
+
+// сундук с мечом и сундук с бронёй
+createChest(12, 2, 'sword');
+createChest(-14, -8, 'armor');
+createChest(6, -22, 'mixed');
+
+function openChest(ch){
+  if(ch.opened) { statusEl.textContent = 'Сундук пуст.'; return; }
+  ch.opened = true;
+  ch.lid.rotation.x = -1.1;
+  ch.lid.position.z = -0.45;
+  ch.glow.intensity = 0.15;
+  ch.glow.color.set(0x666666);
+  if(ch.lootType==='sword'){
+    addToInventory({id:'blade_1_5', name:'Клинок Рассвета', type:'weapon', mult:1.5, rarity:'epic'});
+  } else if(ch.lootType==='armor'){
+    addToInventory({id:'armor_2', name:'Костяные латы', type:'armor', charges:2, rarity:'rare'});
+  } else {
+    // mixed: random one
+    if(Math.random()>0.5)
+      addToInventory({id:'blade_1_5b', name:'Клинок Рассвета', type:'weapon', mult:1.5, rarity:'epic'});
+    else
+      addToInventory({id:'armor_2b', name:'Костяные латы', type:'armor', charges:2, rarity:'rare'});
+    souls += 25;
+    updateInvUI && updateInvUI();
+    logLoot && logLoot('+25 душ из сундука', 'uncommon');
+  }
+}
+
+function tryOpenChest(){
+  for(const ch of chests){
+    if(hero.position.distanceTo(ch.pos) < 3.2){
+      openChest(ch);
+      return true;
+    }
+  }
+  return false;
+}
+
+refreshCharPanel();
+
+function useFlask(){
+  if(flasks<=0){
+    statusEl.textContent='Фляги пусты.';
+    return;
+  }
+  if(playerHP>=100){
+    statusEl.textContent='Здоровье уже полное.';
+    return;
+  }
+  flasks--;
+  playerHP = Math.min(100, playerHP+45);
+  statusEl.textContent='Вы выпили флягу. +45 HP';
+  updateInvUI();
+  updateUI();
+}
+
+
+
+let swordSwing=0, attackCooldown=0, lightningCooldown=0;
+let dodgeCooldown=0, isDodging=false, dodgeTimer=0, dodgeDir=new THREE.Vector3();
+let invulnTimer=0;
+let lastBonfire=new THREE.Vector3(0,0,8);
+const combatLabel=document.getElementById('combat');
+const enemyInfo=document.getElementById('enemyInfo');
+const statusEl=document.getElementById('status');
+const bossBar=document.getElementById('bossBar');
+const bossFill=document.getElementById('bossFill');
+const lightningEffects=[];
+
+function updateUI(){
+  combatLabel.textContent=`Здоровье: ${Math.floor(playerHP)} · Энергия: ${Math.floor(energy)} · Сила: ${getSwordDamage(false)}`;
+  const aliveSkel=enemies.filter(e=>e.alive&&!e.isBoss).length;
+  enemyInfo.textContent=aliveSkel>0
+    ? `Скелетов осталось: ${aliveSkel}`
+    : (bossData.alive ? 'Хранитель Руин пробудился!' : 'Все враги повержены');
+  if(bossData.alive && hero.position.distanceTo(boss.position)<35){
+    bossBar.style.display='block';
+    bossFill.style.width=Math.max(0,(bossData.hp/bossData.maxHp)*100)+'%';
+  } else bossBar.style.display='none';
+}
+updateUI();
+updateInvUI();
+
+function damageEnemy(en,amount){
+  if(!en.alive) return;
+  en.hp=Math.max(0,en.hp-amount); en.flash=0.15;
+  if(en.hp<=0){
+    en.alive=false; scene.remove(en.mesh);
+    if(en.isBoss){
+      energy=Math.min(100,energy+40);
+      statusEl.textContent='Хранитель Руин пал! Колонна рун открыта.';
+      bossBar.style.display='none';
+      rollLoot('boss', en.mesh.position);
+      // усиливаем эффекты колонны после босса
+      colGlow.intensity=5;
+      colGlow2.intensity=3;
+      aura.material.opacity=0.14;
+    } else {
+      energy=Math.min(100,energy+12);
+      killCount++;
+      rollLoot('skeleton', en.mesh.position);
+      const dmg = getSwordDamage(false);
+      if(killCount >= TOTAL_SKELETONS){
+        statusEl.textContent='Все скелеты пали! Удар стал смертоносным (' + dmg + '). Хранитель уязвим.';
+      } else {
+        statusEl.textContent='Скелет уничтожен. +12 энергии. Сила удара: ' + dmg;
+      }
+    }
+  }
+  updateUI();
+}
+
+
+// ─── ЗВУК СМЕРТИ ─────────────────────────────────────────
+let audioCtx = null;
+
+
+// ─── АУДИО: шаги + фоновая музыка ───────────────────────
+let musicStarted = false;
+let stepTimer = 0;
+let musicNodes = [];
+
+function ensureAudio(){
+  if(!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+  if(audioCtx.state === 'suspended') audioCtx.resume();
+}
+
+function playStepSound(){
+  try{
+    ensureAudio();
+    const t = audioCtx.currentTime;
+    const n = Math.floor(audioCtx.sampleRate * 0.05);
+    const buf = audioCtx.createBuffer(1, n, audioCtx.sampleRate);
+    const data = buf.getChannelData(0);
+    for(let i=0;i<n;i++){
+      data[i] = (Math.random()*2-1) * Math.pow(1-i/n, 3) * 0.35;
+    }
+    const src = audioCtx.createBufferSource();
+    const filter = audioCtx.createBiquadFilter();
+    const gain = audioCtx.createGain();
+    src.buffer = buf;
+    filter.type = 'lowpass';
+    filter.frequency.value = 400 + Math.random()*200;
+    gain.gain.setValueAtTime(0.045, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t+0.06);
+    src.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
+    src.start(t);
+  }catch(e){}
+}
+
+function startBackgroundMusic(){
+  if(musicStarted) return;
+  try{
+    ensureAudio();
+    musicStarted = true;
+    const master = audioCtx.createGain();
+    master.gain.value = 0.045; // тихо
+    master.connect(audioCtx.destination);
+
+    // мягкий дроун (атмосфера)
+    const drone = audioCtx.createOscillator();
+    const droneGain = audioCtx.createGain();
+    drone.type = 'sine';
+    drone.frequency.value = 55; // A1
+    droneGain.gain.value = 0.35;
+    drone.connect(droneGain); droneGain.connect(master);
+    drone.start();
+
+    const drone2 = audioCtx.createOscillator();
+    const drone2Gain = audioCtx.createGain();
+    drone2.type = 'sine';
+    drone2.frequency.value = 82.5; // E2
+    drone2Gain.gain.value = 0.2;
+    drone2.connect(drone2Gain); drone2Gain.connect(master);
+    drone2.start();
+
+    // простая оригинальная минорная мелодия (фолк/фэнтези настроение)
+    // НЕ мелодия из Ведьмака — своя последовательность
+    const scale = [220.00, 246.94, 261.63, 293.66, 329.63, 349.23, 392.00]; // A minor-ish
+    const phrase = [0, 2, 4, 2, 3, 1, 0, 4, 5, 4, 2, 0, 1, 2, 0, -1];
+    let step = 0;
+
+    function playNote(){
+      if(!musicStarted) return;
+      const idx = phrase[step % phrase.length];
+      step++;
+      if(idx < 0){
+        setTimeout(playNote, 900);
+        return;
+      }
+      const freq = scale[idx % scale.length] * (idx >= scale.length ? 2 : 1);
+      const t = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      const f = audioCtx.createBiquadFilter();
+      osc.type = 'triangle';
+      osc.frequency.value = freq / 2; // ниже, мягче
+      f.type = 'lowpass';
+      f.frequency.value = 1200;
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.22, t+0.08);
+      g.gain.exponentialRampToValueAtTime(0.001, t+1.1);
+      osc.connect(f); f.connect(g); g.connect(master);
+      osc.start(t); osc.stop(t+1.2);
+      // редкая «струна» октавой выше
+      if(step % 4 === 0){
+        const o2 = audioCtx.createOscillator();
+        const g2 = audioCtx.createGain();
+        o2.type = 'sine';
+        o2.frequency.value = freq;
+        g2.gain.setValueAtTime(0.001, t);
+        g2.gain.linearRampToValueAtTime(0.08, t+0.1);
+        g2.gain.exponentialRampToValueAtTime(0.001, t+0.9);
+        o2.connect(g2); g2.connect(master);
+        o2.start(t); o2.stop(t+1.0);
+      }
+      setTimeout(playNote, 700 + (step%3)*120);
+    }
+    setTimeout(playNote, 500);
+  }catch(e){ musicStarted = false; }
+}
+
+// старт музыки после первого жеста пользователя (политика браузеров)
+function unlockAudio(){
+  ensureAudio();
+  startBackgroundMusic();
+  window.removeEventListener('pointerdown', unlockAudio);
+  window.removeEventListener('keydown', unlockAudio);
+}
+window.addEventListener('pointerdown', unlockAudio);
+window.addEventListener('keydown', unlockAudio);
+
+function playHitSound(){
+  try{
+    ensureAudio();
+    const t = audioCtx.currentTime;
+    // металлический удар
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(280, t);
+    osc.frequency.exponentialRampToValueAtTime(90, t+0.12);
+    gain.gain.setValueAtTime(0.18, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t+0.15);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(t); osc.stop(t+0.15);
+    // клинок / свист
+    const osc2 = audioCtx.createOscillator();
+    const gain2 = audioCtx.createGain();
+    osc2.type = 'sawtooth';
+    osc2.frequency.setValueAtTime(600, t);
+    osc2.frequency.exponentialRampToValueAtTime(180, t+0.08);
+    gain2.gain.setValueAtTime(0.08, t);
+    gain2.gain.exponentialRampToValueAtTime(0.001, t+0.1);
+    osc2.connect(gain2); gain2.connect(audioCtx.destination);
+    osc2.start(t); osc2.stop(t+0.1);
+    // короткий шум удара
+    const n = audioCtx.sampleRate * 0.06;
+    const buf = audioCtx.createBuffer(1, n, audioCtx.sampleRate);
+    const data = buf.getChannelData(0);
+    for(let i=0;i<n;i++) data[i] = (Math.random()*2-1) * Math.pow(1-i/n, 2);
+    const src = audioCtx.createBufferSource();
+    const ng = audioCtx.createGain();
+    src.buffer = buf;
+    ng.gain.setValueAtTime(0.2, t);
+    ng.gain.exponentialRampToValueAtTime(0.001, t+0.06);
+    src.connect(ng); ng.connect(audioCtx.destination);
+    src.start(t);
+  }catch(e){}
+}
+
+function playDeathSound(){
+  try{
+    ensureAudio();
+    const t = audioCtx.currentTime;
+    // низкий гул
+    const osc1 = audioCtx.createOscillator();
+    const gain1 = audioCtx.createGain();
+    osc1.type = 'sawtooth';
+    osc1.frequency.setValueAtTime(120, t);
+    osc1.frequency.exponentialRampToValueAtTime(40, t+1.4);
+    gain1.gain.setValueAtTime(0.25, t);
+    gain1.gain.exponentialRampToValueAtTime(0.001, t+1.5);
+    osc1.connect(gain1); gain1.connect(audioCtx.destination);
+    osc1.start(t); osc1.stop(t+1.5);
+    // высокий «треск»
+    const osc2 = audioCtx.createOscillator();
+    const gain2 = audioCtx.createGain();
+    osc2.type = 'square';
+    osc2.frequency.setValueAtTime(400, t);
+    osc2.frequency.exponentialRampToValueAtTime(80, t+0.6);
+    gain2.gain.setValueAtTime(0.12, t);
+    gain2.gain.exponentialRampToValueAtTime(0.001, t+0.7);
+    osc2.connect(gain2); gain2.connect(audioCtx.destination);
+    osc2.start(t); osc2.stop(t+0.7);
+    // шум (белый шум через buffer)
+    const bufferSize = audioCtx.sampleRate * 0.8;
+    const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for(let i=0;i<bufferSize;i++) data[i] = (Math.random()*2-1) * Math.pow(1-i/bufferSize, 1.5);
+    const noise = audioCtx.createBufferSource();
+    const noiseGain = audioCtx.createGain();
+    noise.buffer = buffer;
+    noiseGain.gain.setValueAtTime(0.15, t);
+    noiseGain.gain.exponentialRampToValueAtTime(0.001, t+0.8);
+    noise.connect(noiseGain); noiseGain.connect(audioCtx.destination);
+    noise.start(t);
+  }catch(e){}
+}
+
+function damagePlayer(amount){
+  if(invulnTimer>0) return;
+  // броня поглощает удары (до 2 ударов скелета)
+  if(armorCharges > 0){
+    armorCharges--;
+    statusEl.textContent = armorCharges > 0
+      ? `Броня поглотила удар! Осталось зарядов: ${armorCharges}`
+      : 'Броня разрушена!';
+    refreshCharPanel();
+    return;
+  }
+  playerHP=Math.max(0,playerHP-amount); updateUI();
+  if(playerHP<=0){
+    statusEl.textContent='Вы погибли...';
+    playDeathSound();
+    const deathScreen=document.getElementById('deathScreen');
+    deathScreen.classList.add('show');
+    setTimeout(()=>{
+      playerHP=100; energy=100;
+      hero.position.copy(lastBonfire); hero.position.y=0;
+      deathScreen.classList.remove('show');
+      statusEl.textContent='Вы возродились у костра.';
+      updateUI();
+    },2200);
+  }
+}
+
+function tryDodge(){
+  if(dodgeCooldown>0 || isDodging || energy<12) return;
+  energy-=12; isDodging=true; dodgeTimer=0.38; invulnTimer=0.42; dodgeCooldown=0.85; updateUI();
+  let f=0,s=0;
+  if(keys.KeyW||keys.ArrowUp) f+=1;
+  if(keys.KeyS||keys.ArrowDown) f-=1;
+  if(keys.KeyD||keys.ArrowRight) s+=1;
+  if(keys.KeyA||keys.ArrowLeft) s-=1;
+  f-=joyY; s+=joyX;
+  if(f===0&&s===0) f=-1;
+  const len=Math.hypot(f,s)||1; f/=len; s/=len;
+  const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
+  const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+  dodgeDir.copy(forward).multiplyScalar(f).add(right.multiplyScalar(s)).normalize();
+  statusEl.textContent='Уклонение!';
+}
+
+function swordAttack(){
+  if(attackCooldown>0||isDodging) return;
+  attackCooldown=0.55; swordSwing=0.42;
+  playHitSound();
+  const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
+  for(const en of enemies){
+    if(!en.alive) continue;
+    const to=en.mesh.position.clone().sub(hero.position); to.y=0;
+    const range=en.isBoss?4.2:3.2;
+    if(to.length()<range && to.normalize().dot(forward)>0.15) damageEnemy(en, getSwordDamage(en.isBoss));
+  }
+  statusEl.textContent='Удар мечом!';
+}
+
+function castLightning(){
+  if(lightningCooldown>0||energy<18||isDodging) return;
+  lightningCooldown=0.9; energy-=18; updateUI();
+  const origin=hero.position.clone().add(new THREE.Vector3(0,1.6,0));
+  const dir=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
+  const points=[origin.clone()];
+  for(let i=1;i<8;i++){
+    const t=i/8;
+    const p=origin.clone().addScaledVector(dir,13*t);
+    p.x+=(Math.random()-0.5)*1.4; p.y+=(Math.random()-0.5)*1.3; p.z+=(Math.random()-0.5)*1.4;
+    points.push(p);
+  }
+  points.push(origin.clone().addScaledVector(dir,13));
+  const geo=new THREE.BufferGeometry().setFromPoints(points);
+  const line=new THREE.Line(geo,new THREE.LineBasicMaterial({color:0x8cecff,transparent:true,opacity:1}));
+  scene.add(line);
+  const flash=new THREE.PointLight(0x5bdcff,6,8); flash.position.copy(points[points.length-1]); scene.add(flash);
+  lightningEffects.push({line,flash,life:0.2,max:0.2});
+  for(const en of enemies){
+    if(!en.alive) continue;
+    const to=en.mesh.position.clone().sub(hero.position); to.y=0;
+    if(to.length()<14 && to.normalize().dot(dir)>0.35) damageEnemy(en, getLightningDamage(en.isBoss));
+  }
+  statusEl.textContent='Молния!';
+}
+
+function activateRuneSave(){
+  lastBonfire.copy(runeSavePos);
+  playerHP=100; energy=100;
+  statusEl.textContent='Древние руны приняли вас. Полное восстановление. Точка сохранения обновлена.';
+  updateUI();
+  // мощная вспышка
+  saveFlash = 1.2;
+  saveBurst.intensity = 12;
+  colGlow.intensity = 8;
+  colGlow2.intensity = 5;
+  aura.material.opacity = 0.25;
+  for(const r of runeMeshes){
+    if(r.material) r.material.emissiveIntensity = 4;
+  }
+}
+
+// ─── ВВОД ────────────────────────────────────────────────
+const keys={};
+addEventListener('keydown',e=>{
+  keys[e.code]=true;
+  if(e.code==='Space'||e.code==='ControlLeft'||e.code==='ControlRight'){ e.preventDefault(); tryDodge(); }
+  if(e.code==='KeyQ'){ useFlask(); }
+  if(e.code==='KeyE'){
+    tryPickupNearby();
+    tryOpenChest();
+    if(hero.position.distanceTo(shardGroup.position)<4){
+      statusEl.textContent='Осколок Источника пробуждён!';
+      crystal.material.color.set(0xffd36b); crystal.material.emissive.set(0xd98b22); sGlow.color.set(0xffc45b);
+    }
+    for(const b of bonfires){
+      if(hero.position.distanceTo(b.pos)<3.5){
+        lastBonfire.copy(b.pos);
+        playerHP=Math.min(100,playerHP+40); energy=100;
+        statusEl.textContent='Вы отдохнули у костра. Здоровье восстановлено.';
+        updateUI();
+        b.glow.intensity=4; setTimeout(()=>b.glow.intensity=2.5,800);
+      }
+    }
+    if(hero.position.distanceTo(runeSavePos)<4.5) activateRuneSave();
+  }
+});
+addEventListener('keyup',e=>keys[e.code]=false);
+
+let yaw=0,pitch=0.25,drag=false,lastX=0,lastY=0;
+let pointerStartX=0,pointerStartY=0,pointerButton=0;
+
+renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
+renderer.domElement.addEventListener('pointerdown',e=>{
+  drag=true; pointerButton=e.button;
+  pointerStartX=lastX=e.clientX; pointerStartY=lastY=e.clientY;
+  renderer.domElement.setPointerCapture(e.pointerId);
+});
+renderer.domElement.addEventListener('pointerup',e=>{
+  if(drag){
+    const moved=Math.hypot(e.clientX-pointerStartX,e.clientY-pointerStartY);
+    if(moved<8){ if(pointerButton===0) swordAttack(); else if(pointerButton===2) castLightning(); }
+  }
+  drag=false;
+});
+renderer.domElement.addEventListener('pointermove',e=>{
+  if(drag){
+    yaw-=(e.clientX-lastX)*0.005;
+    pitch=Math.max(-0.2,Math.min(0.75,pitch+(e.clientY-lastY)*0.003));
+    lastX=e.clientX; lastY=e.clientY;
+  }
+});
+
+// ─── МОБИЛЬНОЕ ───────────────────────────────────────────
+const mobile=document.createElement('div');
+mobile.id='mobileControls';
+mobile.innerHTML=`<div id="stick"><div id="knob"></div></div>
+<button class="mbtn" id="hit">МЕЧ</button>
+<button class="mbtn" id="magic">МОЛНИЯ</button>
+<button class="mbtn" id="dodgeBtn">УКЛОН</button>`;
+document.body.appendChild(mobile);
+
+const stick=document.getElementById('stick');
+const knob=document.getElementById('knob');
+let joyX=0,joyY=0,joyId=null;
+function moveJoy(e){
+  const r=stick.getBoundingClientRect();
+  let x=e.clientX-(r.left+r.width/2), y=e.clientY-(r.top+r.height/2);
+  const d=Math.hypot(x,y); if(d>42){x=x/d*42;y=y/d*42;}
+  joyX=x/42; joyY=y/42;
+  knob.style.left=(37+x)+'px'; knob.style.top=(37+y)+'px';
+}
+function resetJoy(){joyX=0;joyY=0;joyId=null;knob.style.left='37px';knob.style.top='37px';}
+stick.addEventListener('pointerdown',e=>{joyId=e.pointerId;stick.setPointerCapture(joyId);moveJoy(e);});
+stick.addEventListener('pointermove',e=>{if(e.pointerId===joyId)moveJoy(e);});
+stick.addEventListener('pointerup',resetJoy);
+stick.addEventListener('pointercancel',resetJoy);
+document.getElementById('hit').addEventListener('pointerdown',e=>{e.preventDefault();swordAttack();});
+document.getElementById('magic').addEventListener('pointerdown',e=>{e.preventDefault();castLightning();});
+document.getElementById('dodgeBtn').addEventListener('pointerdown',e=>{e.preventDefault();tryDodge();});
+
+let touchCamId=null;
+renderer.domElement.addEventListener('touchstart',e=>{
+  for(const t of e.changedTouches){
+    if(t.clientX>innerWidth*0.45 && touchCamId===null){touchCamId=t.identifier;lastX=t.clientX;lastY=t.clientY;}
+  }
+},{passive:true});
+renderer.domElement.addEventListener('touchmove',e=>{
+  for(const t of e.changedTouches){
+    if(t.identifier===touchCamId){
+      yaw-=(t.clientX-lastX)*0.007;
+      pitch=Math.max(-0.2,Math.min(0.75,pitch+(t.clientY-lastY)*0.004));
+      lastX=t.clientX; lastY=t.clientY;
+    }
+  }
+},{passive:true});
+renderer.domElement.addEventListener('touchend',e=>{
+  for(const t of e.changedTouches) if(t.identifier===touchCamId) touchCamId=null;
+});
+
+// ─── ANIMATE ─────────────────────────────────────────────
+const clock=new THREE.Clock();
+
+function animate(){
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),0.05);
+  const t=clock.elapsedTime;
+
+  attackCooldown=Math.max(0,attackCooldown-dt);
+  lightningCooldown=Math.max(0,lightningCooldown-dt);
+  dodgeCooldown=Math.max(0,dodgeCooldown-dt);
+  invulnTimer=Math.max(0,invulnTimer-dt);
+  energy=Math.min(100,energy+dt*5);
+  updateUI();
+
+  // уклонение
+  if(isDodging){
+    dodgeTimer-=dt;
+    hero.position.addScaledVector(dodgeDir, 18*dt);
+    hero.rotation.x = Math.sin((0.38-dodgeTimer)/0.38*Math.PI)*0.35;
+    if(dodgeTimer<=0){ isDodging=false; hero.rotation.x=0; }
+  }
+
+  // анимация удара мечом — рука машет перед собой
+  if(swordSwing>0){
+    swordSwing=Math.max(0,swordSwing-dt);
+    const k=1-swordSwing/0.42; // 0→1
+    // замах вверх-назад, затем рубка вниз-вперёд
+    const swing = Math.sin(k*Math.PI);
+    const chop = Math.sin(k*Math.PI*0.85);
+    rightArm.rotation.x = -0.15 - swing*1.5 + chop*0.3;
+    rightArm.rotation.y = -swing*0.9;
+    rightArm.rotation.z = -0.25 - swing*0.6;
+    // лёгкое движение корпуса
+    hero.rotation.y += (k<0.5?1:-1)*dt*0.8;
+    // левая рука чуть помогает балансу
+    leftArm.rotation.x = -0.1 - swing*0.35;
+    leftArm.rotation.z = 0.25 + swing*0.25;
+  } else {
+    rightArm.rotation.x = THREE.MathUtils.lerp(rightArm.rotation.x, -0.15, 0.18);
+    rightArm.rotation.y = THREE.MathUtils.lerp(rightArm.rotation.y, 0, 0.18);
+    rightArm.rotation.z = THREE.MathUtils.lerp(rightArm.rotation.z, -0.25, 0.18);
+    leftArm.rotation.x = THREE.MathUtils.lerp(leftArm.rotation.x, -0.1, 0.15);
+    leftArm.rotation.z = THREE.MathUtils.lerp(leftArm.rotation.z, 0.25, 0.15);
+  }
+
+  // молнии
+  for(let i=lightningEffects.length-1;i>=0;i--){
+    const fx=lightningEffects[i];
+    fx.life-=dt;
+    fx.line.material.opacity=Math.max(0,fx.life/fx.max);
+    fx.flash.intensity=6*(fx.life/fx.max);
+    if(fx.life<=0){
+      scene.remove(fx.line); scene.remove(fx.flash);
+      fx.line.geometry.dispose(); fx.line.material.dispose();
+      lightningEffects.splice(i,1);
+    }
+  }
+
+  // костры
+  for(const b of bonfires){
+    b.fire.scale.y=1+Math.sin(t*8+b.pos.x)*0.15;
+    b.glow.intensity=2.2+Math.sin(t*6)*0.4;
+  }
+
+  // ═══ ВИЗУАЛЬНЫЕ ЭФФЕКТЫ КОЛОННЫ ═══
+  // пульсация света
+  const pulse = 1 + Math.sin(t*2.2)*0.18;
+  colGlow.intensity = (bossData.alive ? 2.8 : 4.5) * pulse;
+  colGlow2.intensity = (bossData.alive ? 1.5 : 2.8) * pulse;
+
+  // кольца вращаются в разные стороны
+  runeRing.rotation.z = t * 0.55;
+  runeRing2.rotation.z = -t * 0.75;
+  runeRing3.rotation.z = t * 0.35;
+  runeRing.material.opacity = 0.55 + Math.sin(t*3)*0.25;
+  runeRing2.material.opacity = 0.4 + Math.sin(t*2.5+1)*0.2;
+
+  // верхние вихри
+  topSwirl.rotation.z = t * 1.2;
+  topSwirl2.rotation.z = -t * 1.6;
+  topSwirl.position.y = 8.6 + Math.sin(t*3)*0.08;
+  topSwirl2.position.y = 8.9 + Math.sin(t*2.5)*0.06;
+
+  // аура дышит
+  aura.scale.setScalar(1 + Math.sin(t*1.8)*0.06);
+  if(!bossData.alive) aura.material.opacity = 0.1 + Math.sin(t*2)*0.04;
+
+  // руны мигают
+  for(let i=0; i<runeMeshes.length; i++){
+    const r = runeMeshes[i];
+    if(r.material && r.material.emissiveIntensity !== undefined){
+      r.material.emissiveIntensity = 1.2 + Math.sin(t*3 + i*0.7)*0.8;
+    }
+  }
+
+  // вертикальные лучи — мерцание
+  for(let i=0; i<beams.length; i++){
+    beams[i].material.opacity = 0.12 + Math.sin(t*2.5 + i*1.1)*0.1;
+    beams[i].scale.y = 1 + Math.sin(t*1.8 + i)*0.05;
+  }
+
+  // парящие частицы
+  for(const p of particles){
+    const d = p.userData;
+    d.ang += d.speed * dt;
+    p.position.x = Math.sin(d.ang) * d.rad;
+    p.position.z = Math.cos(d.ang) * d.rad;
+    p.position.y = d.y + Math.sin(t*d.bobSpeed + d.phase)*d.bobAmp;
+    if(p.material) p.material.opacity = 0.5 + Math.sin(t*2 + d.phase)*0.35;
+  }
+
+  // вспышка сохранения
+  if(saveFlash > 0){
+    saveFlash -= dt;
+    saveBurst.intensity = Math.max(0, 12 * (saveFlash/1.2));
+    if(saveFlash <= 0){
+      colGlow.intensity = bossData.alive ? 2.8 : 4.5;
+      colGlow2.intensity = bossData.alive ? 1.5 : 2.8;
+      aura.material.opacity = bossData.alive ? 0.07 : 0.12;
+      for(const r of runeMeshes){
+        if(r.material) r.material.emissiveIntensity = 1.4;
+      }
+    }
+  }
+
+  
+  // лут на земле
+  for(const it of groundLoot){
+    it.bob += dt*2.5;
+    if(it.mesh.children[0]){
+      it.mesh.children[0].position.y = 0.55 + Math.sin(it.bob)*0.12;
+      it.mesh.children[0].rotation.y += dt*(it.rarity==='legendary'?3:1.5);
+    }
+    if(it.ring) it.ring.rotation.z += dt*1.2;
+    if(it.light){
+      const base = (it.rarity==='legendary')?2.0:(it.rarity==='epic')?1.5:1.0;
+      it.light.intensity = base + Math.sin(it.bob*1.3)*0.45;
+    }
+  }
+
+  // автоподбор в упор
+  for(let i=groundLoot.length-1;i>=0;i--){
+    if(hero.position.distanceTo(groundLoot[i].mesh.position) < 1.5){
+      pickupLoot(groundLoot[i]);
+      groundLoot.splice(i,1);
+    }
+  }
+
+  // AI врагов
+  for(const en of enemies){
+    if(!en.alive) continue;
+    const toHero=hero.position.clone().sub(en.mesh.position); toHero.y=0;
+    const dist=toHero.length();
+    const aggroRange=en.isBoss?28:22;
+    const stopDist=en.isBoss?2.8:1.8;
+    const atkRange=en.isBoss?3.6:2.3;
+    const atkDmg=en.isBoss?22:11;
+    const atkCD=en.isBoss?1.9:1.4;
+
+    if(dist<aggroRange && dist>stopDist){
+      toHero.normalize();
+      en.mesh.position.addScaledVector(toHero,Math.min(en.speed*dt,dist-stopDist));
+      en.mesh.rotation.y=Math.atan2(-toHero.x,-toHero.z);
+    }
+
+    en.attackTimer=Math.max(0,en.attackTimer-dt);
+    if(dist<atkRange && en.attackTimer<=0){
+      damagePlayer(atkDmg);
+      en.attackTimer=atkCD;
+      statusEl.textContent=en.isBoss?'Хранитель Руин обрушивает секиру!':'Скелет атакует!';
+      if(en.isBoss) en.swing=0.45;
+    }
+
+    en.mesh.position.y=Math.sin(t*(en.isBoss?2.5:3.5)+en.mesh.position.x)*0.04;
+
+    if(en.isBoss && en.swing>0){
+      en.swing=Math.max(0,en.swing-dt);
+      const k=1-en.swing/0.45;
+      en.axe.rotation.z=-0.3-Math.sin(k*Math.PI)*1.4;
+      en.axe.rotation.x=0.15+Math.sin(k*Math.PI)*0.6;
+    } else if(en.isBoss){
+      en.axe.rotation.z=THREE.MathUtils.lerp(en.axe.rotation.z,-0.3,0.12);
+      en.axe.rotation.x=THREE.MathUtils.lerp(en.axe.rotation.x,0.15,0.12);
+    }
+
+    if(en.flash>0){
+      en.flash-=dt;
+      if(en.isBoss) bossEye.emissiveIntensity=5;
+      else eyeMat.emissiveIntensity=4;
+    } else {
+      if(en.isBoss) bossEye.emissiveIntensity=2.5;
+      else eyeMat.emissiveIntensity=1.8;
+    }
+  }
+
+  // движение
+  if(!isDodging){
+    let f=0,s=0;
+    if(keys.KeyW||keys.ArrowUp) f+=1;
+    if(keys.KeyS||keys.ArrowDown) f-=1;
+    if(keys.KeyD||keys.ArrowRight) s+=1;
+    if(keys.KeyA||keys.ArrowLeft) s-=1;
+    f-=joyY; s+=joyX;
+    const len=Math.hypot(f,s)||1; f/=len; s/=len;
+    const spd=(keys.ShiftLeft||keys.ShiftRight?8.5:4.8)*dt;
+    const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
+    const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+    hero.position.addScaledVector(forward,f*spd);
+    hero.position.addScaledVector(right,s*spd);
+
+    // тихие шаги
+    if((f||s) && !isDodging){
+      stepTimer -= dt;
+      const interval = (keys.ShiftLeft||keys.ShiftRight) ? 0.28 : 0.42;
+      if(stepTimer <= 0){
+        playStepSound();
+        stepTimer = interval;
+      }
+    } else {
+      stepTimer = 0;
+    }
+
+    if(f||s) hero.rotation.y=Math.atan2(-forward.x*f-right.x*s,-forward.z*f-right.z*s);
+  }
+
+  // осколок
+  shardGroup.rotation.y+=dt*0.6;
+  crystal.position.y=1.5+Math.sin(t*2)*0.18;
+
+  // камера
+  const target=new THREE.Vector3(hero.position.x,1.6,hero.position.z);
+  const camOff=new THREE.Vector3(Math.sin(yaw)*9.5,3.8+pitch*5,Math.cos(yaw)*9.5);
+  camera.position.lerp(target.clone().add(camOff),0.11);
+  camera.lookAt(target);
+
+  renderer.render(scene,camera);
+}
+animate();
+
+addEventListener('resize',()=>{
+  camera.aspect=innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>
